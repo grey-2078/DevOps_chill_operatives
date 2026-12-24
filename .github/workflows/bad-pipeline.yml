@@ -1,0 +1,36 @@
+name: Bad Pipeline (anti-patterns)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  bad-ci:
+    runs-on: ubuntu-latest
+
+    env:
+      REGISTRY_PASSWORD: "SuperSecretPassword123!"
+      DB_PASSWORD: "admin12345"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@master
+
+      - name: Setup Node
+        uses: actions/setup-node@main
+        with:
+          node-version: latest
+
+      - name: Install and build
+        run: |
+          npm install
+          npm run build
+
+      - name: Build image
+        run: docker build -f Dockerfile.bad -t chill-app:latest . || true
+
+      - name: Blind deploy and check
+        run: |
+          docker run -d -p 8081:8080 --name bad-app chill-app:latest || true
+          curl http://localhost:8081 || true
