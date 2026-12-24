@@ -53,7 +53,7 @@ jobs:
           name: docker-image
           path: /tmp/app.tar
 
-  trivy-scan:
+    trivy-scan:
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -66,25 +66,25 @@ jobs:
         run: docker load -i /tmp/app.tar
 
       - name: Trivy gate (CRITICAL)
-        uses: aquasecurity/trivy-action@0.24.0
-        with:
-          image-ref: 'chill-app:${{ github.sha }}'
-          format: 'table'
-          exit-code: '1'
-          ignore-unfixed: false
-          vuln-type: 'os,library'
-          severity: 'CRITICAL'
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.50.1 image \
+            --exit-code 1 \
+            --severity CRITICAL \
+            --no-progress \
+            chill-app:${{ github.sha }}
 
       - name: Trivy report (CRITICAL,HIGH)
         if: always()
-        uses: aquasecurity/trivy-action@0.24.0
-        with:
-          image-ref: 'chill-app:${{ github.sha }}'
-          format: 'table'
-          exit-code: '0'
-          ignore-unfixed: false
-          vuln-type: 'os,library'
-          severity: 'CRITICAL,HIGH'
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.50.1 image \
+            --exit-code 0 \
+            --severity CRITICAL,HIGH \
+            --no-progress \
+            chill-app:${{ github.sha }}
 
   push:
     needs: trivy-scan
