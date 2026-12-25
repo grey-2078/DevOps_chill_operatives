@@ -67,3 +67,31 @@
 
 ```text
 curl: (28) Resolving timed out after 3000 milliseconds
+
+## Задание со звёздочкой: устойчивый стек
+
+Ниже приведено подробное описание выполненных проверок и полученных результатов.)*
+
+### 1. Самовосстановление
+
+В `docker-compose.yml` настроены:
+- `healthcheck` (`pg_isready`) для `glitch_postgres`, чтобы стек отслеживал готовность БД;
+- политика `restart: always` для автоматического подъёма упавших контейнеров;
+- `depends_on` с `condition: service_healthy` для `backend1` и `backend2` и `condition: service_started` для `nginx`.
+
+Что делали и что получили:
+1. Проверили доступность сервиса до сбоя — получили `BEFORE=200`.
+2. Принудительно остановили контейнер базы данных командой `docker kill glitch_postgres_db`.
+3. Подождали несколько секунд и проверили состояние стека через `docker compose ps`: демон пересоздал/поднял БД заново, бэкенды сохранили работу и переподключились.
+4. Повторный запрос к сервису вернул `AFTER=200` — самовосстановление прошло без ручного вмешательства.
+
+### 2. Лимиты под нагрузкой
+
+- **Поведение под жёстким профилем**: при тесных ограничениях CPU/RAM под нагрузкой в ответах/логах фиксировались ошибки (`ERR`), а в части замеров `docker stats --no-stream` отображал прочерки (`--`) из-за нехватки мгновенных метрик или переключения состояния контейнеров.
+- **Проверка `docker inspect`** (после принудительного `docker kill glitch_postgres_db` у БД ожидаемо зафиксирован `ExitCode=137`, при этом OOM Killer ни один контейнер не завершал):
+
+```text
+/glitch_backend_1 OOMKilled=false ExitCode=0 RestartCount=0
+/glitch_backend_2 OOMKilled=false ExitCode=0 RestartCount=0
+/glitch_nginx OOMKilled=false ExitCode=0 RestartCount=0
+/glitch_postgres_db OOMKilled=false ExitCode=137 RestartCount=0
