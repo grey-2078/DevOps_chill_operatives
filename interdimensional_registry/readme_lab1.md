@@ -12,7 +12,19 @@
 Остальные файлы в nginx нужны для общего функционирования приложения. Что-то содержит кастомные html, что-то отвечает за сертификаты, пароли, окружение и прочие штуки, которые показывать мы стесняемся. Что-то является воплощением силы дружбы нашей команды, но об этом ниже.
 
 # Итоги
-Отказоустойчивость достигнута, написан автотест. Результаты работы в /photo
+авточек: <img width="1370" height="1418" alt="image" src="https://github.com/user-attachments/assets/bf4b8639-3c8b-413e-b704-3aa17070da4c" />
+кастомные страницы:
+<img width="2356" height="438" alt="image" src="https://github.com/user-attachments/assets/3f2fc8bf-938c-4f2a-be2b-0a087efea856" />
+<img width="2364" height="500" alt="image" src="https://github.com/user-attachments/assets/65eb83c6-328b-433d-b7cf-482a9ca8960d" />
+неавторизованный вход:
+<img width="2356" height="704" alt="image" src="https://github.com/user-attachments/assets/c47cbc0c-ab55-4c46-9b98-3b659f6ff700" />
+
+симулируем падение бэкенда (по ссылке видео с демонстрацией, не рикролл):
+https://github.com/user-attachments/assets/60c00d1e-0b0d-47c2-9928-9c54edd29d6b
+
+
+
+
 
 
 
