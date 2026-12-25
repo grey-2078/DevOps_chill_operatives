@@ -96,3 +96,11 @@
   /glitch_backend_2 OOMKilled=false ExitCode=0 RestartCount=0
   /glitch_nginx OOMKilled=false ExitCode=0 RestartCount=0
   /glitch_postgres_db OOMKilled=false ExitCode=137 RestartCount=0
+
+  ![Проверка OOM в docker inspect](img/inspect_oom.png)
+
+  *Рис. 6. Результат `docker inspect` — `OOMKilled=false` для всех контейнеров.*
+
+  ![Показатели docker stats](img/stats_ok.png)
+
+  *Рис. 7. Запрос `CODE=200` и метрики контейнеров в `docker stats --no-stream`.*
