@@ -22,9 +22,6 @@
 симулируем падение бэкенда (по ссылке видео с демонстрацией, не рикролл):
 https://github.com/user-attachments/assets/60c00d1e-0b0d-47c2-9928-9c54edd29d6b
 
-
----
-
 ---
 
 ## Часть со звёздочкой: поиск уязвимостей конфигурации nginx
@@ -35,7 +32,9 @@ https://github.com/user-attachments/assets/60c00d1e-0b0d-47c2-9928-9c54edd29d6b
 
 **Анализ конфигурации.** В ходе работы был получен файл `conf.d/default.conf`:
 
-![Утечка conf.d/default.conf](../03_config_leak.png)
+![Скриншот 1: утечка конфигурации conf.d/default.conf](https://raw.githubusercontent.com/grey-2078/DevOps_chill_operatives/main/03_config_leak.png)
+
+*Скриншот 1 — ответ `curl` на запрос `/conf.d/default.conf`: HTTP 200 и полный текст конфигурации nginx.*
 
 ```nginx
 server {
@@ -62,5 +61,8 @@ server {
     }
 }
 
+![Скриншот 2: утечка файла .htpasswd](https://raw.githubusercontent.com/grey-2078/DevOps_chill_operatives/main/01_htpasswd_leak.png)
+
+*Скриншот 2 — ответ `curl` на запрос `/.htpasswd`: HTTP 200 и содержимое файла с учётной записью `username:{PLAIN}findAwayToAccessThisFile`.*
 
 
