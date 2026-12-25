@@ -25,6 +25,8 @@ https://github.com/user-attachments/assets/60c00d1e-0b0d-47c2-9928-9c54edd29d6b
 
 ---
 
+---
+
 ## Часть со звёздочкой: поиск уязвимостей конфигурации nginx
 
 **Цель:** продемонстрировать, как ошибки конфигурации nginx дают пользователям доступ к разделам и данным, которые не планировалось открывать.
@@ -33,7 +35,7 @@ https://github.com/user-attachments/assets/60c00d1e-0b0d-47c2-9928-9c54edd29d6b
 
 **Анализ конфигурации.** В ходе работы был получен файл `conf.d/default.conf`:
 
-![Утечка conf.d/default.conf](03_config_leak.png)
+![Утечка conf.d/default.conf](../03_config_leak.png)
 
 ```nginx
 server {
@@ -59,9 +61,6 @@ server {
         alias /usr/share/login/;
     }
 }
-
-
-
 
 
 
