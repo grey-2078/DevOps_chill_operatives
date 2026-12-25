@@ -67,3 +67,21 @@
 
 ```text
 curl: (28) Resolving timed out after 3000 milliseconds
+
+## Задание со звёздочкой: устойчивый стек
+
+### 1. Самовосстановление
+
+В `docker-compose.yml` настроены:
+- `healthcheck` (`pg_isready`) для `glitch_postgres`;
+- политика `restart: always`;
+- `depends_on` с `condition: service_healthy` для `backend1` и `backend2` и `condition: service_started` для `nginx`.
+
+Проверка:
+1. До сбоя: `BEFORE=200`.
+2. Остановка БД: `docker kill glitch_postgres_db`.
+3. Стек поднял БД заново, бэкенд переподключился, повторный запрос: `AFTER=200`.
+
+![Самовосстановление БД](img/self_heal.png)
+
+*Рис. 5. Проверка `BEFORE=200`, принудительная остановка БД и восстановление до `AFTER=200`.*
