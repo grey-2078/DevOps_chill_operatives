@@ -22,47 +22,35 @@
 симулируем падение бэкенда (по ссылке видео с демонстрацией, не рикролл):
 https://github.com/user-attachments/assets/60c00d1e-0b0d-47c2-9928-9c54edd29d6b
 
----
 
 ## Часть со звёздочкой: поиск уязвимостей конфигурации nginx
 
-**Цель:** продемонстрировать, как ошибки конфигурации nginx дают пользователям доступ к разделам и данным, которые не планировалось открывать.
+### Цель и метод
+Проверка ошибок конфигурации `nginx` на локальном учебном стенде `detectify/vulnerable-nginx` (Docker: `nginx 1.31.8` + Apache). Внешние ресурсы не атаковались; DDoS, брутфорс и подбор паролей не применялись.
 
-**Метод:** локально в Docker развёрнут учебный стенд `detectify/vulnerable-nginx` (nginx 1.31.8 + Apache). Проверки выполнялись только на этом изолированном стенде по адресу `http://localhost:5000`. Внешние сайты не атаковались, DDoS и подбор паролей не использовались.
+### Анализ конфигурации
+По результатам проверки `conf.d/default.conf` выявлены некорректные правила маршрутизации и доступа к служебным файлам (включая расположение `.htpasswd` и проксирование на внутренний Apache).
 
-**Анализ конфигурации.** В ходе работы был получен файл `conf.d/default.conf`:
+### Найденные уязвимости
+1. **Утечка `.htpasswd`** — файл учётных данных Basic Auth отдаётся по HTTP без авторизации (`username:{PLAIN}findAwayToAccessThisFile`).  
+   *Исправление:* запретить отдачу dotfiles (`location ~ /\. { deny all; }`) и вынести файл за пределы веб-корня.
 
-![Скриншот 1: утечка конфигурации conf.d/default.conf](https://raw.githubusercontent.com/grey-2078/DevOps_chill_operatives/main/03_config_leak.png)
+   ![Утечка .htpasswd](https://raw.githubusercontent.com/grey-2078/DevOps_chill_operatives/main/01_htpasswd_leak.png)
 
-*Скриншот 1 — ответ `curl` на запрос `/conf.d/default.conf`: HTTP 200 и полный текст конфигурации nginx.*
+2. **Off-by-slash в `location /image`** — запрос `/image../` выходит за пределы `/catpictures/` и попадает в корень Apache (страница `It works!`).  
+   *Исправление:* согласовать завершающие слэши в `location` и `proxy_pass` / `alias` либо использовать внутреннее перенаправление.
 
-```nginx
-server {
-    listen 5000;
-    server_name ~^(.+)$;
-    root /etc/nginx;
+   ![Off-by-slash в /image](https://raw.githubusercontent.com/grey-2078/DevOps_chill_operatives/main/02_image_off_by_slash.png)
 
-    location /cats {
-        alias /usr/share/nginx/html/;
-    }
+3. **Утечка конфигурации `conf.d/default.conf`** — конфиг `nginx` доступен по HTTP (`200 OK`), раскрывая `location`, путь к `.htpasswd` и внутренний адрес Apache.  
+   *Исправление:* закрыть доступ к директориям конфигурации и служебным файлам на уровне сервера/прокси.
 
-    location /image {
-        proxy_pass http://apache:80/catpictures/;
-    }
+   ![Утечка default.conf](https://raw.githubusercontent.com/grey-2078/DevOps_chill_operatives/main/03_config_leak.png)
 
-    location /image-credits {
-        return 302 https://placekitten.com/attribution.html?originalPath=$uri;
-    }
+### Дополнительная проверка: `/login/`
+Запрос к `/login/` без учётных данных ожидаемо возвращает `401 Unauthorized` с заголовком `WWW-Authenticate: Basic realm="must login"`.
 
-    location /login/ {
-        auth_basic "must login";
-        auth_basic_user_file /etc/nginx/.htpasswd;
-        alias /usr/share/login/;
-    }
-}
+![Проверка /login/ — 401](https://raw.githubusercontent.com/grey-2078/DevOps_chill_operatives/main/04_login_401.png)
 
-![Скриншот 2: утечка файла .htpasswd](https://raw.githubusercontent.com/grey-2078/DevOps_chill_operatives/main/01_htpasswd_leak.png)
-
-*Скриншот 2 — ответ `curl` на запрос `/.htpasswd`: HTTP 200 и содержимое файла с учётной записью `username:{PLAIN}findAwayToAccessThisFile`.*
-
-
+### Итог
+**Успешно (в рамках учебного стенда):** найдены и подтверждены 3 уязвимости конфигурации `nginx`, дополнительно проверена корректная защита `/login/`. Использовать подобные находки на чужих ресурсах без разрешения недопустимо.
