@@ -62,8 +62,37 @@
 
 *Рис. 4. Удаление контейнера БД, повторный `docker compose up -d` и статус `Healthy`.*
 
-- **Сетевая изоляция (ошибка соединения)**:
+-**Сетевая изоляция (ошибка соединения)**:
   Утилита `nc` в `nginx` отсутствует (`sh: 1: nc: not found`), проверка через `curl` фиксирует таймаут соединения:
 
 ```text
 curl: (28) Resolving timed out after 3000 milliseconds
+
+Задание со звёздочкой: устойчивый стек
+1. Самовосстановление
+В docker-compose.yml настроены:
+
+healthcheck (pg_isready) для glitch_postgres;
+
+политика restart: always;
+
+depends_on с condition: service_healthy для backend1 и backend2 и condition: service_started для nginx.
+
+Проверка:
+
+До сбоя: BEFORE=200.
+
+Остановка БД: docker kill glitch_postgres_db.
+
+Стек поднял БД заново, бэкенд переподключился, повторный запрос: AFTER=200.
+
+Рис. 5. Проверка BEFORE=200, принудительная остановка БД и восстановление до AFTER=200.
+
+2. Лимиты под нагрузкой
+Жёсткий профиль: при тесных лимитах CPU/RAM под нагрузкой фиксировались ошибки (ERR), а в части замеров docker stats --no-stream показывал прочерки (--).
+
+Проверка docker inspect (после docker kill glitch_postgres_db у БД ожидаемо ExitCode=137, при этом OOM Killer ни один контейнер не убивал).
+ Результат docker inspect — OOMKilled=false для всех контейнеров.
+
+ Запрос CODE=200 и метрики контейнеров в docker stats --no-stream.
+
