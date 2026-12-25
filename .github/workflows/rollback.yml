@@ -1,0 +1,45 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'SHA рабочей версии для отката'
+        required: true
+        default: 'b87440ea015498497beb5e6215948edf3f9afa45'
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Login to GHCR
+        uses: docker/login-action@v3.3.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull and start previous working image
+        run: |
+          IMAGE=ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          START=$(date +%s)
+          docker rm -f chill-app || true
+          docker run -d --name chill-app -p 8081:8080 $IMAGE:${{ inputs.image_tag }}
+          for i in {1..15}; do
+            if curl -fsS http://localhost:8081 > /tmp/rollback_curl.html; then
+              break
+            fi
+            sleep 1
+          done
+          END=$(date +%s)
+          echo "=== ROLLBACK HTTP CODE ==="
+          curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8081
+          echo "=== ROLLBACK TIME (sec) ==="
+          echo $((END - START))
+          echo "=== CURL BODY (first 10 lines) ==="
+          head -n 10 /tmp/rollback_curl.html
+          docker rm -f chill-app || true

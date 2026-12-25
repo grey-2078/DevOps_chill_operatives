@@ -11,4 +11,3 @@ RUN apk update && apk upgrade --no-cache
 COPY --from=builder /app/dist /usr/share/nginx/html
 USER nginx
 EXPOSE 8080
-CMD ["sh", "-c", "exit 1"]
