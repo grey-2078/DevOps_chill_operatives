@@ -16,17 +16,13 @@
 
 ```dockerfile
 # Dockerfile.bad
-FROM python:latest
-
+FROM python:3.10-slim
 WORKDIR /app
-
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-
-RUN pip install -r requirements.txt
-
-EXPOSE 8000
-
-CMD sh -c "uvicorn app:app --host 0.0.0.0 --port 8000"
+EXPOSE 8000 8501
+CMD ["sh", "-c", "uvicorn api:app --host 0.0.0.0 --port 8000 & streamlit run app.py --server.port=8501 --server.address=0.0.0.0"]
 ```
 
 ## Как исправить в «Хорошем» Dockerfile (`Dockerfile`)
@@ -41,37 +37,29 @@ CMD sh -c "uvicorn app:app --host 0.0.0.0 --port 8000"
 ```dockerfile
 # Dockerfile
 FROM python:3.11-slim AS builder
-
-WORKDIR /build
-
+WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+RUN pip wheel --no-cache-dir --no-deps --wheel-dir /app/wheels -r requirements.txt
 
-FROM python:3.11-slim
-
+FROM python:3.10-slim
 WORKDIR /app
 
-COPY --from=builder /install /usr/local
+RUN apt-get update && apt-get install -y libpq-dev gcc curl && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -r appuser && useradd -r -g appuser appuser
+
+COPY --from=builder /app/wheels /wheels
+COPY requirements.txt .
+RUN pip install --no-cache /wheels/*
+
 COPY . .
 
-RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD curl -f http://localhost:8501/ || exit 1
+
 USER appuser
 
-EXPOSE 8000
-
-HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
-
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
-```
-
-```dockerignore
-# .dockerignore
-.env
-.git
-__pycache__
-*.pyc
-.venv
+CMD ["streamlit", "run", "app.py", "--server.port=8501"]
 ```
 
 ## Сравнение образов и замеры
