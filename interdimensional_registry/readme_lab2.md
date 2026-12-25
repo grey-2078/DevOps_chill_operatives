@@ -81,7 +81,6 @@ __pycache__
   - `lab2-good-test:latest` — `262MB` disk, content size `65.1MB`
   - `devops_chill_operatives-backend1:latest` — `1.18GB` disk, content size `287MB`
   - `devops_chill_operatives-backend2:latest` — `1.18GB` disk, content size `287MB`
-  - `devops_chill_operatives-react_frontend:latest` — `262MB` disk, content size `65.1MB`
   - `postgres:15-alpine` — `417MB` disk, content size `116MB`
   - `nginx:latest` — `243MB` disk, content size `66.8MB`
   - `hello-world:latest` — `25.9kB` disk, content size `9.49kB`
@@ -111,7 +110,7 @@ __pycache__
 
 ## Docker Compose, volume и сетевая изоляция
 
-В `docker-compose.yml` поднимаются сервисы `glitch_postgres` (`glitch_postgres_db`), `backend1` (`glitch_backend_1`), `backend2` (`glitch_backend_2`), `nginx` (`glitch_nginx`) и `react_frontend` (`glitch_react_ui`). Фактические именованные volume в демоне: `interdimensional_registry_glitch_data` и `lab0_glitch_data`.
+В `docker-compose.yml` поднимаются сервисы `glitch_postgres` (`glitch_postgres_db`), `backend1` (`glitch_backend_1`), `backend2` (`glitch_backend_2`) и `nginx` (`glitch_nginx`). Фактические именованные volume в демоне: `interdimensional_registry_glitch_data` и `lab0_glitch_data`.
 
 ```yaml
 services:
