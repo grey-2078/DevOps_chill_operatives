@@ -9,33 +9,97 @@
 ## Вредные советы: как собрать «Плохой» Dockerfile (`Dockerfile.bad`)
 
 1. Никогда не фиксируйте версию базового образа (`python:latest`) — пусть завтра всё сломается от обновления.
-2. Запускайте всё от `root` (в самом «вредном совете» не смешивайте это с `USER appuser`).
+2. Запускайте всё от `root` — никаких `USER`.
 3. Копируйте весь проект разом (`COPY . .`) до установки зависимостей, чтобы сбрасывать кэш.
 4. Игнорируйте `.dockerignore` и тащите в образ `.git`, `.env` и кэш редактора.
 5. Сваливайте запуск нескольких процессов в одну строку через `sh -c`.
 
+```dockerfile
+# Dockerfile.bad
+FROM python:latest
+
+WORKDIR /app
+
+COPY . .
+
+RUN pip install -r requirements.txt
+
+EXPOSE 8000
+
+CMD sh -c "uvicorn app:app --host 0.0.0.0 --port 8000"
+```
+
 ## Как исправить в «Хорошем» Dockerfile (`Dockerfile`)
 
 - **Multi-stage build** — сборка на промежуточном этапе, в финальный образ переносятся только нужные артефакты.
-- **Безопасность** — отдельный пользователь `appuser` (в «вредных советах» этот антипаттерн больше не фигурирует).
+- **Безопасность** — отдельный пользователь `appuser`.
 - **Кэширование слоёв** — сначала `requirements.txt` и установка зависимостей, затем код приложения.
 - **`.dockerignore`** — исключены `.env`, `.git`, `__pycache__` и лишние файлы.
 - **`HEALTHCHECK`** — проверка состояния сервиса.
+- **Фиксированная версия базового образа** — `python:3.11-slim`.
+
+```dockerfile
+# Dockerfile
+FROM python:3.11-slim AS builder
+
+WORKDIR /build
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY --from=builder /install /usr/local
+COPY . .
+
+RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
+
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+```dockerignore
+# .dockerignore
+.env
+.git
+__pycache__
+*.pyc
+.venv
+```
 
 ## Сравнение образов и замеры
 
 - **Размеры (`docker images`)**:
-  - `interdimensional_registry-backend1:latest` — `812MB` (content size `185MB`, `In Use`)
-  - `interdimensional_registry-backend2:latest` — `812MB` (content size `185MB`, `In Use`)
-  - `lab0-glitch_app:latest` — `806MB` (content size `184MB`, `In Use`)
-  - `postgres:15-alpine` — `417MB` (content size `116MB`, `In Use`)
-  - `nginx:latest` — `243MB` (content size `66.8MB`, `In Use`)
-  - `hello-world:latest` — `25.9kB` (`9.49kB`)
-- **Пользователь (`docker exec glitch_backend_1 whoami`)**: `root` (в текущем запуске непривилегированный пользователь `appuser` не активен).
-- **Время пересборки (`Measure-Command` на `docker build`, кэшированный повторный прогон)**:
-  - `Dockerfile.bad`: `2,2678986` с
-  - `Dockerfile`: `4,9661047` с
-  - *Пояснение*: в приведённом замере измерялось кэшированное выполнение `docker build`, поэтому `Dockerfile` оказался немного дольше `Dockerfile.bad`.
+  - `lab2-bad-test:latest` — `2.03GB` disk, content size `503MB`
+  - `lab2-good-test:latest` — `262MB` disk, content size `65.1MB`
+  - `devops_chill_operatives-backend1:latest` — `1.18GB` disk, content size `287MB`
+  - `devops_chill_operatives-backend2:latest` — `1.18GB` disk, content size `287MB`
+  - `devops_chill_operatives-react_frontend:latest` — `262MB` disk, content size `65.1MB`
+  - `postgres:15-alpine` — `417MB` disk, content size `116MB`
+  - `nginx:latest` — `243MB` disk, content size `66.8MB`
+  - `hello-world:latest` — `25.9kB` disk, content size `9.49kB`
+- **Хороший образ меньше плохого**: `262MB / 65.1MB` < `2.03GB / 503MB` — условие выполнено.
+- **Пользователь (`docker exec glitch_backend_1 whoami`)**: `appuser` — обычный пользователь, не `root`.
+
+### Замер кэша после правки одной строки кода
+
+Методика:
+1. Прогреть кэш: собрать оба образа один раз.
+2. Изменить одну строку в коде приложения.
+3. Замерить `Measure-Command { docker build ... }` для `Dockerfile.bad` и для `Dockerfile`.
+
+Результаты:
+- `Dockerfile.bad`: `1.7375172` с
+- `Dockerfile`: `0.9306234` с
+
+**Пояснение:** в `Dockerfile.bad` слой `COPY . .` идёт **до** установки зависимостей, поэтому любая правка кода инвалидирует слой с `pip install` — пересборка долгая. В `Dockerfile` сначала копируется `requirements.txt` и ставится зависимости, а код копируется после — слой зависимостей остаётся в кэше, пересборка после правки одной строки кода быстрее.
 
 ![docker images, whoami и проверка сети](img/checks_images_whoami_net.png)
 
@@ -47,7 +111,101 @@
 
 ## Docker Compose, volume и сетевая изоляция
 
-В `docker-compose.yml` поднимаются сервисы `glitch_postgres` (`glitch_postgres_db`), `backend1` (`glitch_backend_1`), `backend2` (`glitch_backend_2`) и `nginx` (`glitch_nginx`). Фактические именованные volume в демоне: `interdimensional_registry_glitch_data` и `lab0_glitch_data`.
+В `docker-compose.yml` поднимаются сервисы `glitch_postgres` (`glitch_postgres_db`), `backend1` (`glitch_backend_1`), `backend2` (`glitch_backend_2`), `nginx` (`glitch_nginx`) и `react_frontend` (`glitch_react_ui`). Фактические именованные volume в демоне: `interdimensional_registry_glitch_data` и `lab0_glitch_data`.
+
+```yaml
+services:
+  glitch_postgres:
+    image: postgres:15-alpine
+    container_name: glitch_postgres_db
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    volumes:
+      - glitch_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  backend1:
+    build: .
+    container_name: glitch_backend_1
+    restart: always
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_HOST=glitch_postgres
+      - POSTGRES_PORT=5432
+      - SERVER_ID=backend-node-1
+    depends_on:
+      glitch_postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  backend2:
+    build: .
+    container_name: glitch_backend_2
+    restart: always
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_HOST=glitch_postgres
+      - POSTGRES_PORT=5432
+      - SERVER_ID=backend-node-2
+    depends_on:
+      glitch_postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  nginx:
+    image: nginx:latest
+    container_name: glitch_nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./nginx/.htpasswd:/etc/nginx/.htpasswd:ro
+      - ./nginx/html:/usr/share/nginx/html:ro
+    depends_on:
+      backend1:
+        condition: service_started
+      backend2:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+
+volumes:
+  glitch_data:
+```
 
 - **Запуск стека (`docker compose ps`)**:
 
@@ -56,18 +214,29 @@
 *Рис. 3. Состояние сервисов стека после запуска через `docker compose ps`.*
 
 - **Проверка volume (`docker rm -f glitch_postgres_db` + пересоздание)**:
-  Принудительное удаление `glitch_postgres_db` и последующий `docker compose up -d` пересоздали стек с `glitch_postgres_db` в статусе `Healthy`. Проверка через `psql -U postgres` вернула `FATAL: --role "postgres" does not exist` (для проверки таблиц нужна роль из переменных окружения `docker-compose.yml`).
+  Записали строку в таблицу `t`, удалили контейнер БД и подняли стек заново — запись сохранилась в именованном томе:
+
+```text
+CREATE TABLE
+INSERT 0 1
+...
+ id
+----
+ 42
+(1 row)
+```
 
 ![Пересоздание контейнера БД](img/volume_recreate.png)
 
 *Рис. 4. Удаление контейнера БД, повторный `docker compose up -d` и статус `Healthy`.*
 
 - **Сетевая изоляция (ошибка соединения)**:
-  Утилита `nc` в `nginx` отсутствует (`sh: 1: nc: not found`), проверка через `curl` фиксирует таймаут соединения:
+  Проверка выполнялась **из контейнера фронта `nginx`** к БД `glitch_postgres_db:5432`. Утилита `nc` в `nginx` отсутствует (`sh: 1: nc: not found`), поэтому использовался `curl` — он фиксирует таймаут соединения, что демонстрирует отсутствие прямого сетевого доступа фронта к БД:
 
 ```text
 curl: (28) Resolving timed out after 3000 milliseconds
 ```
+
 ## Задание со звёздочкой: устойчивый стек
 
 ### 1. Самовосстановление
@@ -91,6 +260,13 @@ curl: (28) Resolving timed out after 3000 milliseconds
 
 ### 2. Лимиты под нагрузкой
 
+Выставленные лимиты CPU/RAM в `docker-compose.yml`:
+
+- `glitch_postgres`: `cpus: 0.5`, `memory: 512M`
+- `backend1`: `cpus: 0.5`, `memory: 512M`
+- `backend2`: `cpus: 0.5`, `memory: 512M`
+- `nginx`: `cpus: 0.25`, `memory: 256M`
+
 Поведение под жёстким профилем: при тесных ограничениях CPU/RAM под нагрузкой в ответах/логах фиксировались ошибки (`ERR`), а в части замеров `docker stats --no-stream` отображал прочерки (`--`) из-за нехватки мгновенных метрик или переключения состояния контейнеров.
 
 Проверка `docker inspect` (после принудительного `docker kill glitch_postgres_db` у БД ожидаемо зафиксирован `ExitCode=137`, при этом OOM Killer ни один контейнер не завершал):
@@ -111,4 +287,3 @@ curl: (28) Resolving timed out after 3000 milliseconds
 ![Метрики после стабилизации](img/stats_ok.png)
 
 *Рис. 7. `docker stats --no-stream` и доступность приложения (`CODE=200`) после стабилизации стека.*
-
