@@ -228,7 +228,7 @@ const brokenCheck: number = "bad code";
 После пуша стадия `lint-test` упала на `tsc --noEmit` (ошибка `TS2322`), а стадии `build`, `trivy-scan`, `push` и `deploy` получили статус **Skipped** — деплой не произошёл.
 
 ![Красный прогон Good Pipeline](image.png)
-!(image-1.png)
+![](image-1.png)
 
 ---
 
@@ -253,8 +253,8 @@ const brokenCheck: number = "bad code";
 - Настроили запуск от непривилегированного пользователя `nginx` и порт `8080` (`EXPOSE 8080`).
 - В `alpine` меньше системных пакетов и они новее, поэтому количество CRITICAL/HIGH CVE снизилось до нуля; после исправления `trivy-scan` стал зелёным.
 
-!(image-5.png)
-!(image-6.png)
+![](image-5.png)
+![](image-6.png)
 ![Trivy после: 0 CRITICAL, 0 HIGH на alpine 3.19.1](image-7.png)
 ---
 
@@ -262,7 +262,7 @@ const brokenCheck: number = "bad code";
 
 После исправления кода и возврата лёгкого образа `Good Pipeline` прошёл все стадии зелёным
 
-!(image-8.png)
+![](image-8.png)
 
 Вывод smoke-test `curl` из шага `Smoke test curl`:
 
@@ -291,7 +291,7 @@ const brokenCheck: number = "bad code";
 ```
 
 ---
-!(image-4.png)
+![](image-4.png)
 ## 6. История про Васю (Habr)
 
 Прочитали статью `https://habr.com/ru/articles/689234/`. В ней показано, как утечка секретов и паролей из открытых конфигов и репозиториев (включая YAML-пайплайны) приводит к компрометации инфраструктуры, доступу к серверам и базам данных, а также к финансовым и репутационным потерям. Поэтому секреты нельзя хардкодить в YAML — их хранят в защищённых секретах CI/CD (GitHub Secrets, Vault), ограничивают права токенов и ротируют при утечке.
