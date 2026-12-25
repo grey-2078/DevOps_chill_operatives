@@ -67,6 +67,7 @@
 
 ```text
 curl: (28) Resolving timed out after 3000 milliseconds
+```
 
 ## Задание со звёздочкой: устойчивый стек
 
