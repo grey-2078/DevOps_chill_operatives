@@ -53,7 +53,7 @@ jobs:
           name: docker-image
           path: /tmp/app.tar
 
-    trivy-scan:
+  trivy-scan:
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -67,24 +67,12 @@ jobs:
 
       - name: Trivy gate (CRITICAL)
         run: |
-          docker run --rm \
-            -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.50.1 image \
-            --exit-code 1 \
-            --severity CRITICAL \
-            --no-progress \
-            chill-app:${{ github.sha }}
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.50.1 image --exit-code 1 --severity CRITICAL --no-progress chill-app:${{ github.sha }}
 
       - name: Trivy report (CRITICAL,HIGH)
         if: always()
         run: |
-          docker run --rm \
-            -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.50.1 image \
-            --exit-code 0 \
-            --severity CRITICAL,HIGH \
-            --no-progress \
-            chill-app:${{ github.sha }}
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.50.1 image --exit-code 0 --severity CRITICAL,HIGH --no-progress chill-app:${{ github.sha }}
 
   push:
     needs: trivy-scan
@@ -105,7 +93,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Tag and push (lowercase)
+      - name: Tag and push
         run: |
           IMAGE=ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           docker tag chill-app:${{ github.sha }} $IMAGE:${{ github.sha }}
