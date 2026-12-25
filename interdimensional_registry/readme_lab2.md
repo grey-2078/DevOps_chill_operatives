@@ -51,19 +51,19 @@
 
 - **Запуск стека (`docker compose ps`)**:
 
-  ![Запуск стека docker compose ps](img/docker_ps.png)
+![Запуск стека docker compose ps](img/docker_ps.png)
 
-  *Рис. 3. Состояние сервисов стека после запуска через `docker compose ps`.*
+*Рис. 3. Состояние сервисов стека после запуска через `docker compose ps`.*
 
 - **Проверка volume (`docker rm -f glitch_postgres_db` + пересоздание)**:
   Принудительное удаление `glitch_postgres_db` и последующий `docker compose up -d` пересоздали стек с `glitch_postgres_db` в статусе `Healthy`. Проверка через `psql -U postgres` вернула `FATAL: --role "postgres" does not exist` (для проверки таблиц нужна роль из переменных окружения `docker-compose.yml`).
 
-  ![Пересоздание контейнера БД](img/volume_recreate.png)
+![Пересоздание контейнера БД](img/volume_recreate.png)
 
-  *Рис. 4. Удаление контейнера БД, повторный `docker compose up -d` и статус `Healthy`.*
+*Рис. 4. Удаление контейнера БД, повторный `docker compose up -d` и статус `Healthy`.*
 
 - **Сетевая изоляция (ошибка соединения)**:
   Утилита `nc` в `nginx` отсутствует (`sh: 1: nc: not found`), проверка через `curl` фиксирует таймаут соединения:
 
-  ```text
-  curl: (28) Resolving timed out after 3000 milliseconds
+```text
+curl: (28) Resolving timed out after 3000 milliseconds
