@@ -6,8 +6,6 @@
 
 > Внимание: все советы из раздела «Как сделать плохо» категорически нельзя использовать в реальной разработке — это демонстрация антипаттернов.
 
----
-
 ## Вредные советы: как собрать «Плохой» Dockerfile (`Dockerfile.bad`)
 
 1. Никогда не фиксируйте версию базового образа (`python:latest`) — пусть завтра всё сломается от обновления.
@@ -24,62 +22,48 @@
 - **`.dockerignore`** — исключены `.env`, `.git`, `__pycache__` и лишние файлы.
 - **`HEALTHCHECK`** — проверка состояния сервиса.
 
-### Сравнение образов и замеры (выводы команд + скриншоты)
+## Сравнение образов и замеры
 
-- **Размеры (`docker images`)**: *вставить вывод `docker images` для bad и good + скрин из репо*
-- **Пользователь (`docker exec <контейнер> whoami`)**: *вставить вывод `whoami` (`appuser`) + скрин из репо*
-- **Время пересборки после правки 1 строки кода** (`time docker build ...`):
-  - `Dockerfile.bad`: *вставить замер для плохого образа*
-  - `Dockerfile`: *вставить замер для хорошего образа*
-  - *Пояснение*: при изменении кода в плохом образе сбрасывается кэш тяжёлых шагов, а в хорошем пересобирается только слой кода.
+- **Размеры (`docker images`)**:
+  - `interdimensional_registry-backend1:latest` — `812MB` (content size `185MB`, `In Use`)
+  - `interdimensional_registry-backend2:latest` — `812MB` (content size `185MB`, `In Use`)
+  - `lab0-glitch_app:latest` — `806MB` (content size `184MB`, `In Use`)
+  - `postgres:15-alpine` — `417MB` (content size `116MB`, `In Use`)
+  - `nginx:latest` — `243MB` (content size `66.8MB`, `In Use`)
+  - `hello-world:latest` — `25.9kB` (`9.49kB`)
+- **Пользователь (`docker exec glitch_backend_1 whoami`)**: `root` (в текущем запуске непривилегированный пользователь `appuser` не активен).
+- **Время пересборки (`Measure-Command` на `docker build`, кэшированный повторный прогон)**:
+  - `Dockerfile.bad`: `2,2678986` с
+  - `Dockerfile`: `4,9661047` с
+  - *Пояснение*: в приведённом замере измерялось кэшированное выполнение `docker build`, поэтому `Dockerfile` оказался немного дольше `Dockerfile.bad`.
 
----
+![docker images, whoami и проверка сети](img/checks_images_whoami_net.png)
+
+*Рис. 1. Вывод `docker images`, проверка пользователя (`whoami`) и диагностика сетевой изоляции.*
+
+![замеры пересборки образов](img/build_times.png)
+
+*Рис. 2. Список volume и замеры времени пересборки `Dockerfile.bad` и `Dockerfile`.*
 
 ## Docker Compose, volume и сетевая изоляция
 
-В `docker-compose.yml` поднимаются сервисы `glitch_postgres` (`glitch_postgres_db`), `backend1` (`glitch_backend_1`), `backend2` (`glitch_backend_2`) и `nginx` (`glitch_nginx`) с именованным volume `glitch_data`.
+В `docker-compose.yml` поднимаются сервисы `glitch_postgres` (`glitch_postgres_db`), `backend1` (`glitch_backend_1`), `backend2` (`glitch_backend_2`) и `nginx` (`glitch_nginx`). Фактические именованные volume в демоне: `interdimensional_registry_glitch_data` и `lab0_glitch_data`.
 
 - **Запуск стека (`docker compose ps`)**:
 
   ![Запуск стека docker compose ps](img/docker_ps.png)
 
-![docker images, whoami и проверка сети](img/checks_images_whoami_net.png)
-![замеры пересборки образов](img/build_times.png)
-![Пересоздание контейнера БД](img/volume_recreate.png)
+  *Рис. 3. Состояние сервисов стека после запуска через `docker compose ps`.*
 
-- **Проверка volume (`docker rm` + сохранность данных)**:
-  1. Записать тестовую запись.
-  2. Удалить контейнер БД (`docker rm -f glitch_postgres_db`).
-  3. Поднять стек (`docker compose up -d`) и убедиться, что данные на месте.
-  *Вставить вывод до/после и скрин из репо.*
+- **Проверка volume (`docker rm -f glitch_postgres_db` + пересоздание)**:
+  Принудительное удаление `glitch_postgres_db` и последующий `docker compose up -d` пересоздали стек с `glitch_postgres_db` в статусе `Healthy`. Проверка через `psql -U postgres` вернула `FATAL: --role "postgres" does not exist` (для проверки таблиц нужна роль из переменных окружения `docker-compose.yml`).
+
+  ![Пересоздание контейнера БД](img/volume_recreate.png)
+
+  *Рис. 4. Удаление контейнера БД, повторный `docker compose up -d` и статус `Healthy`.*
+
 - **Сетевая изоляция (ошибка соединения)**:
-  Проверка доступа из контейнера фронта/nginx к порту БД (`nc -zv` / `curl -v`) должна фиксировать именно ошибку соединения (`Connection refused`, `Name or service not known` или `timed out`), а не «пустой ответ». *Вставить вывод и скрин из репо.*
+  Утилита `nc` в `nginx` отсутствует (`sh: 1: nc: not found`), проверка через `curl` фиксирует таймаут соединения:
 
----
-
-## Задание со звёздочкой: устойчивый стек
-
-### 1. Самовосстановление
-В `docker-compose.yml` настроены:
-- `healthcheck` (`pg_isready`) для `glitch_postgres`;
-- политика `restart: always`;
-- `depends_on` с `condition: service_healthy` для `backend1` и `backend2` и `condition: service_started` для `nginx`.
-
-**Проверка:**
-1. До сбоя: `BEFORE=200`.
-2. Остановка БД: `docker kill glitch_postgres_db`.
-3. Стек сам поднял БД, бэкенд переподключился, повторный запрос: `AFTER=200`.
-
-![Самовосстановление БД](img/self_heal.png)
-
-![Проверка OOM в docker inspect](img/inspect_oom.png)
-![Показатели docker stats](img/stats_ok.png)
-
-### 2. Лимиты под нагрузкой
-- **Жёсткий профиль**: при тесных лимитах CPU/RAM под нагрузкой пошли `ERR`, а `docker stats --no-stream` провалился в `--`.
-- **Проверка `docker inspect`**:
   ```text
-  /glitch_backend_1 OOMKilled=false ExitCode=0 RestartCount=0
-  /glitch_backend_2 OOMKilled=false ExitCode=0 RestartCount=0
-  /glitch_nginx OOMKilled=false ExitCode=0 RestartCount=0
-  /glitch_postgres_db OOMKilled=false ExitCode=0 RestartCount=0
+  curl: (28) Resolving timed out after 3000 milliseconds
