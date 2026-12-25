@@ -23,6 +23,43 @@
 https://github.com/user-attachments/assets/60c00d1e-0b0d-47c2-9928-9c54edd29d6b
 
 
+---
+
+## Часть со звёздочкой: поиск уязвимостей конфигурации nginx
+
+**Цель:** продемонстрировать, как ошибки конфигурации nginx дают пользователям доступ к разделам и данным, которые не планировалось открывать.
+
+**Метод:** локально в Docker развёрнут учебный стенд `detectify/vulnerable-nginx` (nginx 1.31.8 + Apache). Проверки выполнялись только на этом изолированном стенде по адресу `http://localhost:5000`. Внешние сайты не атаковались, DDoS и подбор паролей не использовались.
+
+**Анализ конфигурации.** В ходе работы был получен файл `conf.d/default.conf`:
+
+![Утечка conf.d/default.conf](03_config_leak.png)
+
+```nginx
+server {
+    listen 5000;
+    server_name ~^(.+)$;
+    root /etc/nginx;
+
+    location /cats {
+        alias /usr/share/nginx/html/;
+    }
+
+    location /image {
+        proxy_pass http://apache:80/catpictures/;
+    }
+
+    location /image-credits {
+        return 302 https://placekitten.com/attribution.html?originalPath=$uri;
+    }
+
+    location /login/ {
+        auth_basic "must login";
+        auth_basic_user_file /etc/nginx/.htpasswd;
+        alias /usr/share/login/;
+    }
+}
+
 
 
 
