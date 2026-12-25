@@ -43,6 +43,10 @@
 
   ![Запуск стека docker compose ps](img/docker_ps.png)
 
+![docker images, whoami и проверка сети](img/checks_images_whoami_net.png)
+![замеры пересборки образов](img/build_times.png)
+![Пересоздание контейнера БД](img/volume_recreate.png)
+
 - **Проверка volume (`docker rm` + сохранность данных)**:
   1. Записать тестовую запись.
   2. Удалить контейнер БД (`docker rm -f glitch_postgres_db`).
@@ -67,6 +71,9 @@
 3. Стек сам поднял БД, бэкенд переподключился, повторный запрос: `AFTER=200`.
 
 ![Самовосстановление БД](img/self_heal.png)
+
+![Проверка OOM в docker inspect](img/inspect_oom.png)
+![Показатели docker stats](img/stats_ok.png)
 
 ### 2. Лимиты под нагрузкой
 - **Жёсткий профиль**: при тесных лимитах CPU/RAM под нагрузкой пошли `ERR`, а `docker stats --no-stream` провалился в `--`.
