@@ -36,7 +36,7 @@ CMD ["sh", "-c", "uvicorn api:app --host 0.0.0.0 --port 8000 & streamlit run app
 
 ```dockerfile
 # Dockerfile
-FROM python:3.11-slim AS builder
+FROM python:3.10slim AS builder
 WORKDIR /app
 COPY requirements.txt .
 RUN pip wheel --no-cache-dir --no-deps --wheel-dir /app/wheels -r requirements.txt
